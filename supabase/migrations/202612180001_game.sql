@@ -28,4 +28,8 @@ alter table public.messages enable row level security;
 -- All game data is served through the authenticated Edge Function; clients have no table access.
 revoke all on public.game_players, public.games, public.game_secrets, public.messages from anon, authenticated;
 grant usage on schema public to authenticated;
+-- The Edge Function runs as service_role; it needs backend-only table access.
+grant usage on schema public to service_role;
+grant all privileges on public.game_players, public.games, public.game_secrets, public.messages to service_role;
+grant usage, select on all sequences in schema public to service_role;
 alter publication supabase_realtime add table public.games, public.messages;

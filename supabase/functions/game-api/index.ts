@@ -32,7 +32,9 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
   try {
     const auth = clientFrom(req); const { data: { user } } = await auth.auth.getUser(); if (!user) fail("请先登录", 401);
-    const { data: me } = await admin.from("game_players").select("*").eq("user_id", user!.id).maybeSingle(); if (!me) fail("此账号未获游戏授权", 403);
+    const { data: me, error: playerError } = await admin.from("game_players").select("*").eq("user_id", user!.id).maybeSingle();
+    if (playerError) fail("读取受邀玩家名单失败", 500);
+    if (!me) fail("此账号未获游戏授权", 403);
     const body = await req.json(); const action = body.action;
     if (action === "state") return json(await state(me));
     const { data: game } = await admin.from("games").select("*").eq("status", "active").maybeSingle();
