@@ -9,9 +9,20 @@ if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey || cfg.supabaseAnonKey.includes("
 const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
 let state, timer, presenceChannel, online = new Set();
 const call = async (action, body = {}) => {
-  const { data, error } = await supabase.functions.invoke("game-api", { body: { action, ...body } });
-  if (error) throw error;
-  if (data?.error) throw new Error(data.error);
+  // Send both headers explicitly. This avoids a gateway compatibility issue
+  // where the functions helper can omit `apikey` for newer publishable keys.
+  const { data: { session } } = await supabase.auth.getSession();
+  const response = await fetch(`${cfg.supabaseUrl}/functions/v1/game-api`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      apikey: cfg.supabaseAnonKey,
+      Authorization: `Bearer ${session?.access_token || cfg.supabaseAnonKey}`,
+    },
+    body: JSON.stringify({ action, ...body }),
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || data?.error) throw new Error(data?.error || `请求失败（${response.status}）`);
   return data;
 };
 const text = (value) => String(value ?? "");
