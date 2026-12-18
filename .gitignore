@@ -1,0 +1,6 @@
+config.js
+.env
+.env.*
+!*.example
+node_modules/
+supabase/.temp/

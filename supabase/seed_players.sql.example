@@ -1,0 +1,5 @@
+-- Run in the Supabase SQL Editor after creating the two Auth users.
+-- Replace each UUID and nickname. Do not put passwords in this file.
+insert into public.game_players (user_id, slot, nickname) values
+  ('PLAYER_A_AUTH_UUID', 'A', '玩家 A'),
+  ('PLAYER_B_AUTH_UUID', 'B', '玩家 B');
