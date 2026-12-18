@@ -1,0 +1,4 @@
+project_id = "zcqqwvpwtxuwsnvochoq"
+
+[functions.game-api]
+verify_jwt = true
