@@ -5,13 +5,14 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const clientFrom = (req: Request) => createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, { global: { headers: { Authorization: req.headers.get("Authorization") || "" } } });
 const fail = (message: string, status = 400) => { throw Object.assign(new Error(message), { status }); };
-async function identities() {
+const CATEGORIES = ["动物", "家电", "水果", "食物", "身体部位", "饮料甜品"];
+async function identities(category: string) {
   const key = Deno.env.get("DEEPSEEK_API_KEY"); if (!key) fail("服务器未配置 DeepSeek 密钥", 500);
-  const prompt = `生成一轮中文“猜自己身份”游戏题目。返回严格 JSON：category,player_a_identity,player_a_aliases,player_b_identity,player_b_aliases,difficulty。两个身份必须同一常见类别、不同、知名、难度接近；别名数组可为空；不得输出解释。`;
+  const prompt = `生成一轮中文“猜自己身份”游戏题目。题库类别必须且只能是“${category}”。返回严格 JSON：category,player_a_identity,player_a_aliases,player_b_identity,player_b_aliases,difficulty。category 必须原样填写“${category}”。两个身份必须属于该类别、不同、常见、难度接近；别名数组可为空；不得输出解释。`;
   for (let i = 0; i < 3; i++) {
     const r = await fetch(`${Deno.env.get("DEEPSEEK_BASE_URL") || "https://api.deepseek.com"}/chat/completions`, { method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" }, body: JSON.stringify({ model: "deepseek-chat", response_format: { type: "json_object" }, messages: [{ role: "user", content: prompt }], temperature: 1.15 }) });
     if (!r.ok) continue; const parsed = JSON.parse((await r.json()).choices?.[0]?.message?.content || "{}");
-    if (typeof parsed.category === "string" && typeof parsed.player_a_identity === "string" && typeof parsed.player_b_identity === "string" && parsed.player_a_identity !== parsed.player_b_identity) return parsed;
+    if (parsed.category === category && typeof parsed.player_a_identity === "string" && typeof parsed.player_b_identity === "string" && parsed.player_a_identity !== parsed.player_b_identity) return parsed;
   } fail("AI 出题失败，请稍后重试", 503);
 }
 async function state(me: any) {
@@ -39,8 +40,9 @@ Deno.serve(async (req) => {
     if (action === "state") return json(await state(me));
     const { data: game } = await admin.from("games").select("*").eq("status", "active").maybeSingle();
     if (action === "start") {
+      const category = String(body.category || ""); if (!CATEGORIES.includes(category)) fail("请选择指定题库类别");
       if ((await admin.from("game_players").select("user_id", { count: "exact", head: true })).count !== 2) fail("等待另一位受邀玩家加入", 409);
-      if (game) return json(await state(me)); const q = await identities(); const { data: created, error } = await admin.from("games").insert({ category: q.category, asker_id: Math.random() < .5 ? me.user_id : (await admin.from("game_players").select("user_id").neq("user_id", me.user_id).single()).data!.user_id }).select().single(); if (error) throw error;
+      if (game) return json(await state(me)); const q = await identities(category); const { data: created, error } = await admin.from("games").insert({ category: q.category, asker_id: Math.random() < .5 ? me.user_id : (await admin.from("game_players").select("user_id").neq("user_id", me.user_id).single()).data!.user_id }).select().single(); if (error) throw error;
       await admin.from("game_secrets").insert({ game_id: created.id, player_a_identity: q.player_a_identity, player_a_aliases: q.player_a_aliases || [], player_b_identity: q.player_b_identity, player_b_aliases: q.player_b_aliases || [] }); await admin.from("messages").insert({ game_id: created.id, kind: "system", content: `新一局开始，类别：${q.category}`, turn: 1 }); return json(await state(me));
     }
     if (!game) fail("当前没有进行中的游戏");
