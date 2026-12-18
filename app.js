@@ -36,7 +36,7 @@ function render(next) {
   document.querySelectorAll("#quick button").forEach(b => b.disabled = !active || isTurn || g?.stage !== "answer");
   const box = $("messages"); box.replaceChildren(...state.messages.map(message)); box.scrollTop = box.scrollHeight;
 }
-async function refresh() { try { render(await call("state")); $("status").textContent = "已同步"; } catch (e) { $("status").textContent = "连接失败"; console.error(e); } }
+async function refresh() { try { render(await call("state")); $("status").textContent = "已同步"; } catch (e) { $("status").textContent = `连接失败：${e.message || "请刷新后重试"}`; console.error(e); } }
 async function act(action, body) { try { render(await call(action, body)); } catch (e) { alert(e.message || "操作失败"); } }
 $("login-form").addEventListener("submit", async (e) => { e.preventDefault(); $("login-error").textContent = ""; const { error } = await supabase.auth.signInWithPassword({ email: $("email").value, password: $("password").value }); if (error) $("login-error").textContent = error.message; else boot(); });
 $("logout").onclick = async () => { await supabase.auth.signOut(); clearInterval(timer); location.reload(); };

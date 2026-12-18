@@ -1,4 +1,7 @@
 project_id = "zcqqwvpwtxuwsnvochoq"
 
 [functions.game-api]
-verify_jwt = true
+# The function verifies the caller itself with auth.getUser() before any game
+# data is read or changed.  Disabling gateway JWT verification keeps modern
+# publishable keys compatible with the Edge Functions gateway.
+verify_jwt = false
