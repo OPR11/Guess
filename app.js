@@ -19,19 +19,19 @@ function message(item) {
   const el = document.createElement("article");
   const mine = item.sender_id === state.me.id;
   el.className = `message ${item.kind === "system" ? "system" : mine ? "mine" : ""}`;
-  el.innerHTML = `<div class="meta">${item.kind === "system" ? "系统" : mine ? "我" : state.other.nickname}</div>`;
+  el.innerHTML = `<div class="meta">${item.kind === "system" ? "系统" : mine ? "我" : state.other?.nickname || "对方"}</div>`;
   const content = document.createElement("div"); content.textContent = item.content; el.append(content); return el;
 }
 function render(next) {
   state = next; const g = state.game;
   $("game-name").textContent = cfg.gameName || "你是谁？";
-  $("me-name").textContent = state.me.nickname; $("other-name").textContent = state.other.nickname;
-  $("me-score").textContent = state.scores[state.me.slot] || 0; $("other-score").textContent = state.scores[state.other.slot] || 0;
-  $("me-online").classList.toggle("online", online.has(state.me.id)); $("other-online").classList.toggle("online", online.has(state.other.id));
+  $("me-name").textContent = state.me.nickname; $("other-name").textContent = state.other?.nickname || "等待玩家 B";
+  $("me-score").textContent = state.scores[state.me.slot] || 0; $("other-score").textContent = state.other ? state.scores[state.other.slot] || 0 : 0;
+  $("me-online").classList.toggle("online", online.has(state.me.id)); $("other-online").classList.toggle("online", Boolean(state.other) && online.has(state.other.id));
   $("category").textContent = g?.category || "等待开始"; $("opponent-identity").textContent = g?.opponent_identity || "—";
   const active = g?.status === "active", isTurn = active && g.asker_id === state.me.id;
-  $("turn").textContent = !g ? "暂无进行中的游戏；任一玩家可开始。" : g.status === "finished" ? `本局结束：${g.winner_id === state.me.id ? "你获胜！" : g.winner_id ? `${state.other.nickname} 获胜` : "已认输"}` : isTurn ? "轮到你提问或猜测身份" : `等待 ${state.other.nickname} 操作`;
-  $("start").hidden = !!g && g.status === "active"; $("again").hidden = !g || g.status !== "finished";
+  $("turn").textContent = !state.ready ? "已登录；等待另一位受邀玩家加入。" : !g ? "暂无进行中的游戏；任一玩家可开始。" : g.status === "finished" ? `本局结束：${g.winner_id === state.me.id ? "你获胜！" : g.winner_id ? `${state.other.nickname} 获胜` : "已认输"}` : isTurn ? "轮到你提问或猜测身份" : `等待 ${state.other.nickname} 操作`;
+  $("start").hidden = !state.ready || (!!g && g.status === "active"); $("again").hidden = !state.ready || !g || g.status !== "finished";
   ["message-input", "guess", "surrender"].forEach((id) => $(id).disabled = !isTurn);
   document.querySelectorAll("#quick button").forEach(b => b.disabled = !active || isTurn || g?.stage !== "answer");
   const box = $("messages"); box.replaceChildren(...state.messages.map(message)); box.scrollTop = box.scrollHeight;

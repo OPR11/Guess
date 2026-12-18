@@ -26,7 +26,7 @@ async function state(me: any) {
   for (const row of allGames || []) { const p = players!.find((x: any) => x.user_id === row.winner_id); if (p) scores[p.slot]++; }
   let messages: any[] = [], opponent_identity: string | null = null;
   if (game) { const [{ data: secret }, { data: ms }] = await Promise.all([admin.from("game_secrets").select("*").eq("game_id", game.id).single(), admin.from("messages").select("*").eq("game_id", game.id).order("id")]); messages = ms || []; opponent_identity = me.slot === "A" ? secret.player_b_identity : secret.player_a_identity; }
-  return { game: game && { ...game, opponent_identity }, me: { id: me.user_id, slot: me.slot, nickname: me.nickname }, other: { id: other.user_id, slot: other.slot, nickname: other.nickname }, scores, messages, online: [] };
+  return { game: game && { ...game, opponent_identity }, me: { id: me.user_id, slot: me.slot, nickname: me.nickname }, other: other && { id: other.user_id, slot: other.slot, nickname: other.nickname }, ready: Boolean(other), scores, messages, online: [] };
 }
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers });
@@ -37,6 +37,7 @@ Deno.serve(async (req) => {
     if (action === "state") return json(await state(me));
     const { data: game } = await admin.from("games").select("*").eq("status", "active").maybeSingle();
     if (action === "start") {
+      if ((await admin.from("game_players").select("user_id", { count: "exact", head: true })).count !== 2) fail("等待另一位受邀玩家加入", 409);
       if (game) return json(await state(me)); const q = await identities(); const { data: created, error } = await admin.from("games").insert({ category: q.category, asker_id: Math.random() < .5 ? me.user_id : (await admin.from("game_players").select("user_id").neq("user_id", me.user_id).single()).data!.user_id }).select().single(); if (error) throw error;
       await admin.from("game_secrets").insert({ game_id: created.id, player_a_identity: q.player_a_identity, player_a_aliases: q.player_a_aliases || [], player_b_identity: q.player_b_identity, player_b_aliases: q.player_b_aliases || [] }); await admin.from("messages").insert({ game_id: created.id, kind: "system", content: `新一局开始，类别：${q.category}`, turn: 1 }); return json(await state(me));
     }
