@@ -15,7 +15,13 @@ async function identities() {
   } fail("AI 出题失败，请稍后重试", 503);
 }
 async function state(me: any) {
-  const [{ data: game }, { data: players }, { data: allGames }] = await Promise.all([admin.from("games").select("*").eq("status", "active").maybeSingle(), admin.from("game_players").select("*"), admin.from("games").select("winner_id").eq("status", "finished")]);
+  const [{ data: activeGame }, { data: latestFinished }, { data: players }, { data: allGames }] = await Promise.all([
+    admin.from("games").select("*").eq("status", "active").maybeSingle(),
+    admin.from("games").select("*").eq("status", "finished").order("ended_at", { ascending: false }).limit(1).maybeSingle(),
+    admin.from("game_players").select("*"),
+    admin.from("games").select("winner_id").eq("status", "finished"),
+  ]);
+  const game = activeGame || latestFinished;
   const other = players!.find((p: any) => p.user_id !== me.user_id); const scores: Record<string, number> = { A: 0, B: 0 };
   for (const row of allGames || []) { const p = players!.find((x: any) => x.user_id === row.winner_id); if (p) scores[p.slot]++; }
   let messages: any[] = [], opponent_identity: string | null = null;

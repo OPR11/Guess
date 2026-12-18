@@ -7,7 +7,7 @@ if (!cfg?.supabaseUrl || !cfg?.supabaseAnonKey || cfg.supabaseAnonKey.includes("
   throw new Error("Missing public Supabase configuration");
 }
 const supabase = createClient(cfg.supabaseUrl, cfg.supabaseAnonKey);
-let state, timer, presenceChannel;
+let state, timer, presenceChannel, online = new Set();
 const call = async (action, body = {}) => {
   const { data, error } = await supabase.functions.invoke("game-api", { body: { action, ...body } });
   if (error) throw error;
@@ -27,7 +27,7 @@ function render(next) {
   $("game-name").textContent = cfg.gameName || "你是谁？";
   $("me-name").textContent = state.me.nickname; $("other-name").textContent = state.other.nickname;
   $("me-score").textContent = state.scores[state.me.slot] || 0; $("other-score").textContent = state.scores[state.other.slot] || 0;
-  $("me-online").classList.toggle("online", state.online.includes(state.me.id)); $("other-online").classList.toggle("online", state.online.includes(state.other.id));
+  $("me-online").classList.toggle("online", online.has(state.me.id)); $("other-online").classList.toggle("online", online.has(state.other.id));
   $("category").textContent = g?.category || "等待开始"; $("opponent-identity").textContent = g?.opponent_identity || "—";
   const active = g?.status === "active", isTurn = active && g.asker_id === state.me.id;
   $("turn").textContent = !g ? "暂无进行中的游戏；任一玩家可开始。" : g.status === "finished" ? `本局结束：${g.winner_id === state.me.id ? "你获胜！" : g.winner_id ? `${state.other.nickname} 获胜` : "已认输"}` : isTurn ? "轮到你提问或猜测身份" : `等待 ${state.other.nickname} 操作`;
@@ -49,7 +49,7 @@ $("start").onclick = () => act("start"); $("again").onclick = () => act("start")
 async function boot() {
   const { data: { session } } = await supabase.auth.getSession(); if (!session) return;
   $("login").hidden = true; $("game").hidden = false; await refresh();
-  presenceChannel = supabase.channel("guess-presence", { config: { presence: { key: session.user.id } } }).on("presence", { event: "sync" }, () => refresh()).subscribe(async status => { if (status === "SUBSCRIBED") await presenceChannel.track({ online_at: new Date().toISOString() }); });
+  presenceChannel = supabase.channel("guess-presence", { config: { presence: { key: session.user.id } } }).on("presence", { event: "sync" }, () => { online = new Set(Object.keys(presenceChannel.presenceState())); if (state) render(state); }).subscribe(async status => { if (status === "SUBSCRIBED") await presenceChannel.track({ online_at: new Date().toISOString() }); });
   timer = setInterval(refresh, 3500);
 }
 boot();
