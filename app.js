@@ -40,12 +40,12 @@ function render(next) {
   $("me-score").textContent = state.scores[state.me.slot] || 0; $("other-score").textContent = state.other ? state.scores[state.other.slot] || 0 : 0;
   $("me-online").classList.toggle("online", online.has(state.me.id)); $("other-online").classList.toggle("online", Boolean(state.other) && online.has(state.other.id));
   $("category").textContent = g?.category || "等待开始"; $("opponent-identity").textContent = g?.opponent_identity || "—";
-  const active = g?.status === "active", isTurn = active && g.asker_id === state.me.id;
-  $("turn").textContent = !state.ready ? "已登录；等待另一位受邀玩家加入。" : !g ? "暂无进行中的游戏；任一玩家可开始。" : g.status === "finished" ? `本局结束：${g.winner_id === state.me.id ? "你获胜！" : g.winner_id ? `${state.other.nickname} 获胜` : "已认输"}` : isTurn ? "轮到你提问或猜测身份" : `等待 ${state.other.nickname} 操作`;
+  const active = g?.status === "active", freeMode = g?.mode === "free", isTurn = active && g.asker_id === state.me.id, canAct = active && (freeMode || isTurn);
+  $("turn").textContent = !state.ready ? "已登录；等待另一位受邀玩家加入。" : !g ? "暂无进行中的游戏；任一玩家可开始。" : g.status === "finished" ? `本局结束：${g.winner_id === state.me.id ? "你获胜！" : g.winner_id ? `${state.other.nickname} 获胜` : "已认输"}` : freeMode ? "自由对话模式：双方可随时提问、回答或猜测" : isTurn ? "轮到你提问或猜测身份" : `等待 ${state.other.nickname} 操作`;
   const canStart = state.ready && (!g || g.status === "finished");
-  $("start").hidden = !canStart; $("category-picker").hidden = !canStart; $("again").hidden = !state.ready || !g || g.status !== "finished";
-  ["message-input", "guess", "surrender"].forEach((id) => $(id).disabled = !isTurn);
-  document.querySelectorAll("#quick button").forEach(b => b.disabled = !active || isTurn || g?.stage !== "answer");
+  $("start").hidden = !canStart; $("category-picker").hidden = !canStart; $("mode-picker").hidden = !canStart; $("again").hidden = !state.ready || !g || g.status !== "finished";
+  ["message-input", "guess", "surrender"].forEach((id) => $(id).disabled = !canAct);
+  document.querySelectorAll("#quick button").forEach(b => b.disabled = freeMode ? !active : !active || isTurn || g?.stage !== "answer");
   const box = $("messages"); box.replaceChildren(...state.messages.map(message)); box.scrollTop = box.scrollHeight;
 }
 async function refresh() { try { render(await call("state")); $("status").textContent = "已同步"; } catch (e) { $("status").textContent = `连接失败：${e.message || "请刷新后重试"}`; console.error(e); } }
@@ -57,8 +57,9 @@ $("quick").onclick = (e) => { if (e.target.dataset.answer) act("answer", { conte
 $("guess").onclick = () => $("guess-dialog").showModal();
 $("submit-guess").onclick = (e) => { e.preventDefault(); const value = $("guess-input").value.trim(); if (value) { $("guess-dialog").close(); $("guess-input").value = ""; act("guess", { guess: value }); } };
 $("surrender").onclick = () => { if (confirm("确定认输本局？")) act("surrender"); };
-$("start").onclick = () => act("start", { category: $("start-category").value });
-$("again").onclick = () => act("start", { category: $("start-category").value });
+const gameOptions = () => ({ category: $("start-category").value, mode: $("start-mode").value });
+$("start").onclick = () => act("start", gameOptions());
+$("again").onclick = () => act("start", gameOptions());
 async function boot() {
   const { data: { session } } = await supabase.auth.getSession(); if (!session) return;
   $("login").hidden = true; $("game").hidden = false; await refresh();
